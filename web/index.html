@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Дубль — поиск копий и похожих фото</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: "Segoe UI", Arial, sans-serif;
+  background: #f5f2ec; color: #1f1d18; font-size: 15px;
+}
+.serif { font-family: Georgia, "Times New Roman", serif; }
+
+/* ---------- Шапка ---------- */
+.topbar {
+  background: #ffffff; border-bottom: 1px solid #e5e0d5;
+  padding: 14px 32px; display: flex; align-items: center; gap: 28px;
+}
+.topbar .tabs { display: flex; gap: 18px; font-size: 13px; color: #8a8371; }
+.logo {
+  font-family: Georgia, serif; font-size: 22px; font-weight: 700; color: #1f1d18;
+}
+.logo span { color: #3a3524; opacity: 0.6; }
+.topbar .menu { display: flex; gap: 18px; font-size: 14px; color: #6d6656; }
+.topbar .spacer { flex: 1; }
+.btn-start {
+  background: #eae5da; color: #8a8371; border: none; border-radius: 24px;
+  padding: 11px 26px; font-size: 15px; cursor: pointer; font-weight: 600;
+}
+.btn-start.ready { background: #3e7a2e; color: #ffffff; cursor: pointer; }
+.btn-start.ready:hover { background: #2f5f23; }
+
+/* ---------- Герой ---------- */
+.hero {
+  background-image: url("bg.jpg");
+  background-size: cover;
+  background-position: right 20% center;
+  background-repeat: no-repeat;
+  color: #fff8f0;
+  padding: 60px 28px 70px;
+}
+.hero-inner { max-width: 1100px; margin: 0 auto; }
+.hero .small { font-size: 14px; color: #cfc9b8; margin-bottom: 18px; }
+.hero h1 {
+  font-size: 52px; margin: 0 0 24px; line-height: 1.15;
+  color: #ffffff; text-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+}
+.hero p { font-size: 17px; max-width: 560px; line-height: 1.5; color: #e8e3d6; }
+.hero-buttons { display: flex; gap: 14px; margin-top: 34px; flex-wrap: wrap; }
+.btn-light {
+  background: #f5f2ec; color: #1f1d18; border: 3px solid #363531; border-radius: 28px;
+  padding: 15px 30px; font-size: 16px; cursor: pointer; font-weight: 600;
+}
+.btn-light:hover { background: #ffffff; }
+.btn-outline {
+  background: #f5f2ec; color: #1f1d18; border: 3px solid #363531;
+  border-radius: 28px; padding: 15px 30px; font-size: 16px; cursor: pointer;
+  font-weight: 600;
+}
+.btn-outline:hover { border-color: #f5f2ec; }
+.btn-light.more, .btn-outline.more { background: #e9f2df; }
+.kind-row { display: flex; gap: 26px; margin-top: 30px; flex-wrap: wrap; }
+.kind-row label {
+  display: flex; align-items: center; gap: 8px; cursor: pointer;
+  font-size: 15px; color: #e8e3d6;
+}
+.kind-row input { width: 17px; height: 17px; cursor: pointer; }
+.privacy {
+  margin-top: 28px; font-size: 15px; font-weight: 700;
+  color: #2e5c20; background: rgba(238, 244, 232, 0.95);
+  border: 1px solid #b5cf9e; border-radius: 24px;
+  padding: 12px 22px; display: inline-flex; align-items: center; gap: 10px;
+}
+.privacy .shield { font-size: 22px; line-height: 1; }
+
+/* ---------- Статус, плашки, прогресс ---------- */
+.status-line {
+  max-width: 1100px; margin: 26px auto 0; padding: 0 8px;
+  font-size: 15px; color: #6d6656;
+}
+.plate-ok {
+  max-width: 1100px; margin: 18px auto 0; padding: 0 8px; display: none;
+}
+.plate-ok .inner {
+  background: #eef4e8; border: 1px solid #b5cf9e; color: #2e5c20;
+  border-radius: 12px; padding: 14px 18px; font-size: 15px; font-weight: 600;
+}
+.resultPlate {
+  max-width: 1100px; margin: 22px auto 0; padding: 0 8px; display: none;
+}
+.resultPlate .inner {
+  background: #eef4e8; border: 2px solid #7fb45f; color: #2e5c20;
+  border-radius: 16px; padding: 20px 24px;
+}
+.resultPlate .big {
+  font-size: 22px; font-weight: 700; line-height: 1.35;
+}
+.resultPlate .row2 {
+  margin-top: 10px; display: flex; gap: 14px; align-items: center; flex-wrap: wrap;
+}
+.showListsBtn {
+  background: #2e5c20; color: #ffffff; border: none; border-radius: 20px;
+  padding: 9px 20px; font-size: 14px; cursor: pointer; font-weight: 600;
+}
+.showListsBtn:hover { background: #3e7a2e; }
+.progressContainer {
+  max-width: 1100px; margin: 18px auto 0; padding: 0 8px; display: none;
+}
+.progressOuter {
+  background: #e5e0d5; border-radius: 12px; height: 16px; overflow: hidden; flex: 1;
+}
+.progressBar {
+  background: #4caf50; height: 100%; width: 0%; border-radius: 12px;
+  transition: width 0.15s;
+}
+.progressRow {
+  display: flex; align-items: center; gap: 14px;
+}
+.progressLabel { font-size: 14px; color: #6d6656; margin-top: 8px; }
+.progressLabel.waiting {
+  font-weight: 700; color: #2e5c20;
+  
+}
+.progressLabel.waiting::after {
+  content: "..."; display: inline-block; overflow: hidden;
+  vertical-align: bottom; width: 0;
+  animation: dots 1.3s steps(4, end) infinite;
+}
+@keyframes dots { to { width: 1.4em; } }
+.btn-cancel {
+  background: #ffffff; color: #8a4444; border: 1px solid #c9a5a5;
+  border-radius: 18px; padding: 7px 20px; font-size: 13px; cursor: pointer;
+  font-weight: 600; flex-shrink: 0;
+}
+.btn-cancel:hover { background: #f6e8e8; }
+
+/* ---------- Результаты ---------- */
+.resultsHead {
+  max-width: 1100px; margin: 34px auto 0; padding: 0 8px; display: none;
+  align-items: center; gap: 14px; flex-wrap: wrap;
+}
+.resultsHead h2 { font-size: 28px; }
+.badge-saved {
+  background: #3e7a2e; color: #ffffff; border-radius: 16px;
+  padding: 6px 14px; font-size: 14px;
+}
+.group {
+  max-width: 1100px; margin: 18px auto 0; padding: 0; background: #ffffff;
+  border: 1px solid #e5e0d5; border-radius: 14px; overflow: hidden;
+}
+.group.similar-group { border-color: #e6d9a8; background: #fffdf4; }
+.group-head {
+  display: flex; align-items: center; gap: 14px; padding: 14px 18px;
+  border-bottom: 1px solid #eee9de;
+}
+.group-title { font-weight: 700; font-size: 16px; }
+.group-save { color: #8a8371; font-size: 13px; flex: 1; }
+.btn-compare {
+  background: transparent; color: #3a3524; border: 1px solid #c9c2b2;
+  border-radius: 18px; padding: 7px 16px; font-size: 13px; cursor: pointer;
+}
+.btn-compare:hover { border-color: #3a3524; }
+.previews {
+  display: flex; gap: 10px; padding: 12px 18px;
+  border-bottom: 1px solid #eee9de; overflow-x: auto;
+}
+.previews img {
+  width: 96px; height: 96px; object-fit: cover; border-radius: 10px;
+  cursor: pointer; border: 1px solid #e5e0d5; flex-shrink: 0;
+}
+.previews img:hover { border-color: #3a3524; }
+.pv-icon {
+  width: 96px; height: 96px; border-radius: 10px; cursor: pointer;
+  background: #e5e0d5; display: flex; align-items: center;
+  justify-content: center; font-size: 34px; flex-shrink: 0;
+}
+.pv-icon:hover { background: #d8d2c4; }
+.file {
+  display: flex; align-items: center; gap: 12px; padding: 10px 18px;
+  border-bottom: 1px solid #f2eee5;
+}
+.file.original { background: #eef4e8; }
+.file.similar-row { background: #fdf6e3; }
+.file .check { width: 17px; height: 17px; cursor: pointer; }
+.file .thumb {
+  width: 46px; height: 46px; border-radius: 8px; object-fit: cover;
+  background: #e5e0d5; flex-shrink: 0;
+}
+.file .icon { font-size: 26px; width: 46px; text-align: center; flex-shrink: 0; }
+.fileinfo { flex: 1; min-width: 0; }
+.fileinfo .name {
+  font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.fileinfo .path {
+  font-size: 12px; color: #8a8371; overflow: hidden;
+  text-overflow: ellipsis; white-space: nowrap;
+}
+.fileinfo .date { font-size: 12px; color: #8a8371; }
+.tag-original {
+  color: #3e7a2e; font-weight: 700; font-size: 13px; white-space: nowrap;
+}
+.tag-similar {
+  color: #9a7b1e; font-weight: 700; font-size: 13px; white-space: nowrap;
+}
+.file .size { font-size: 13px; color: #6d6656; white-space: nowrap; }
+.empty {
+  max-width: 1100px; margin: 26px auto 0; padding: 26px; text-align: center;
+  color: #8a8371; background: #ffffff; border: 1px dashed #d8d2c4;
+  border-radius: 14px;
+}
+
+/* ---------- Нижняя панель ---------- */
+.bottomBar {
+  position: fixed; left: 0; right: 0; bottom: 0; display: none;
+  background: #ffffff; border-top: 1px solid #e5e0d5; padding: 12px 32px;
+}
+.bottomBar .inner { max-width: 1100px; margin: 0 auto; text-align: right; }
+.btn-delete {
+  background: #3e7a2e; color: #ffffff; border: none; border-radius: 24px;
+  padding: 12px 28px; font-size: 15px; font-weight: 600; cursor: pointer;
+}
+.btn-delete:hover { background: #2f5f23; }
+body.with-bottombar { padding-bottom: 70px; }
+
+/* ---------- Окно сравнения ---------- */
+.compareModal {
+  position: fixed; inset: 0; background: rgba(20, 18, 12, 0.75);
+  display: none; z-index: 100; overflow-y: auto;
+}
+.compareInner {
+  max-width: 1100px; margin: 40px auto; background: #f5f2ec;
+  border-radius: 16px; padding: 22px;
+}
+.compareHead {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 16px;
+}
+.compareHead h3 { font-size: 20px; }
+.btn-close {
+  background: transparent; border: 1px solid #c9c2b2; border-radius: 18px;
+  padding: 7px 18px; font-size: 14px; cursor: pointer; color: #1f1d18;
+}
+.btn-close:hover { border-color: #1f1d18; }
+.compareGrid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px;
+}
+.compareCard {
+  background: #ffffff; border: 1px solid #e5e0d5; border-radius: 12px;
+  padding: 12px; display: flex; flex-direction: column; gap: 8px;
+}
+.compareCard.original { border-color: #b5cf9e; background: #eef4e8; }
+.compareCard img {
+  width: 100%; height: 200px; object-fit: cover; border-radius: 8px;
+}
+.compareCard .icon {
+  width: 100%; height: 200px; display: flex; align-items: center;
+  justify-content: center; font-size: 48px; background: #e5e0d5;
+  border-radius: 8px;
+}
+.compareCard .cname { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.compareCard .cpath { font-size: 12px; color: #8a8371; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.compareCard .cdate { font-size: 12px; color: #8a8371; }
+.compareCard .crow {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+}
+.compareCard label {
+  display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 13px;
+}
+.compareCard input { width: 16px; height: 16px; }
+.csize { font-size: 12px; color: #6d6656; white-space: nowrap; }
+.tag-orig-sm {
+  color: #3e7a2e; font-weight: 700; font-size: 12px; white-space: nowrap;
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="tabs"><span>Для дома</span><span>Для работы</span></div>
+  <div class="logo">Дубль <span>AI</span></div>
+  <nav class="menu">
+    <span>Возможности</span><span>Как это работает</span><span>Поддержка</span>
+  </nav>
+  <div class="spacer"></div>
+  <button class="btn-start" id="startBtn" onclick="startScan()">Начать проверку</button>
+</header>
+
+<section class="hero">
+  <div class="hero-inner">
+    <div class="small">Без кодов и сложных слов</div>
+    <h1 class="serif">Одна копия —<br>и хватит</h1>
+    <p>Программа найдёт дубликаты файлов и похожие фотографии,
+       покажет их группами и поможет убрать лишнее в корзину —
+       аккуратно и без спешки.</p>
+    <div class="hero-buttons">
+      <button class="btn-light" id="btnFolder" onclick="chooseFolder('dups')">📁 Выбрать папку</button>
+      <button class="btn-outline" id="btnFiles" onclick="chooseFiles('dups')">📄 Выбрать файлы (проверится их папка)</button>
+      <button class="btn-outline" id="btnSimilar" onclick="chooseFolder('similar')">🖼 Поиск похожих</button>
+    </div>
+    <div class="kind-row">
+      <label><input type="checkbox" id="kindPhoto" checked> Фото</label>
+      <label><input type="checkbox" id="kindVideo" checked> Видео</label>
+      <label><input type="checkbox" id="kindOther" checked> Документы и прочее</label>
+    </div>
+    <div class="privacy"><span class="shield">✅</span> Файлы проверяются только на вашем устройстве и никуда не отправляются</div>\n    <div class="privacy"><span class="shield">🔎</span> Программа сравнивает файлы только внутри выбранных вами папок. Другие папки не проверяются между собой, пока вы их не выберете</div>
+    <div class="privacy"><span class="shield">&#8505;&#65039;</span> Выбор файлов означает проверку их папок целиком: программа посмотрит и другие файлы в этих папках, не только отмеченные</div>
+  </div>
+</section>
+
+<div class="status-line" id="statusLine"></div>
+
+<div class="plate-ok" id="plateOk">
+  <div class="inner" id="plateOkText"></div>
+</div>
+
+<div class="resultPlate" id="resultPlate">
+  <div class="inner">
+    <div class="big" id="resultPlateText"></div>
+    <div class="row2">
+      <button class="showListsBtn" onclick="showLists()">Показать списки ↓</button>
+    </div>
+  </div>
+</div>
+
+<div class="progressContainer" id="progressContainer">
+  <div class="progressRow">
+    <div class="progressOuter"><div class="progressBar" id="progressBar"></div></div>
+    <button class="btn-cancel" onclick="cancelScan()">✕ Отменить</button>
+  </div>
+  <div class="progressLabel" id="progressLabel">Обработано 0 из 0 файлов</div>
+</div>
+
+<div class="resultsHead" id="resultsHead">
+  <h2 class="serif" id="resultsTitle">Найденные копии</h2>
+  <span class="badge-saved" id="totalSaved"></span>
+</div>
+
+<div id="groupsContainer"></div>
+
+<div class="bottomBar" id="bottomBar">
+  <div class="inner">
+    <button class="btn-delete" onclick="performDelete()">🗑 Удалить отмеченные</button>
+  </div>
+</div>
+
+<div class="compareModal" id="compareModal" onclick="modalBackdropClick(event)">
+  <div class="compareInner" onclick="event.stopPropagation()">
+    <div class="compareHead">
+      <h3 class="serif">Сравнение группы</h3>
+      <button class="btn-close" onclick="closeModal()">✕ Закрыть</button>
+    </div>
+    <div class="compareGrid" id="compareGrid"></div>
+  </div>
+</div>
+
+<script type="text/javascript" src="/eel.js"></script>
+<script>
+var checkedPaths = new Set();
+var pendingType = null;
+var pendingArg = null;
+var pendingMode = null;
+var lastData = null;
+
+var lastScanType = null;
+var lastScanPath = null;
+var lastScanPaths = null;
+
+document.addEventListener("change", function(e) {
+  var t = e.target;
+  if (t.tagName === "INPUT" && t.type === "checkbox" && t.hasAttribute("data-path")) {
+    var p = t.getAttribute("data-path");
+    if (t.checked) {
+      checkedPaths.add(p);
+    } else {
+      checkedPaths.delete(p);
+    }
+  }
+}, true);
+
+document.addEventListener("keydown", function(e) {
+  if (e.key === "Escape") { closeModal(); }
+});
+
+function esc(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function getKinds() {
+  var kinds = new Array();
+  if (document.getElementById("kindPhoto").checked) kinds.push("photo");
+  if (document.getElementById("kindVideo").checked) kinds.push("video");
+  if (document.getElementById("kindOther").checked) kinds.push("other");
+  return kinds;
+}
+
+function setReady(on) {
+  var btn = document.getElementById("startBtn");
+  if (on) { btn.classList.add("ready"); } else { btn.classList.remove("ready"); }
+}
+
+function setStatus(text) {
+  document.getElementById("statusLine").textContent = text;
+}
+
+var BTN_BASE = {
+  btnFolder: "📁 Выбрать папку",
+  btnFiles: "📄 Выбрать файлы (проверится их папка)",
+  btnSimilar: "🖼 Поиск похожих"
+};
+var BTN_MORE = {
+  btnFolder: "📁 Выбрать ещё папку",
+  btnFiles: "📄 Выбрать ещё файлы (проверится их папка)",
+  btnSimilar: "🖼 Поиск ещё похожих"
+};
+
+function resetButtons() {
+  for (var id in BTN_BASE) {
+    var b = document.getElementById(id);
+    if (b) { b.textContent = BTN_BASE[id]; b.classList.remove("more"); }
+  }
+}
+
+function setBtnMore(id) {
+  var b = document.getElementById(id);
+  if (b) { b.textContent = BTN_MORE[id]; b.classList.add("more"); }
+}
+
+function mergePaths(oldList, newPaths) {
+  var seen = {};
+  var out = [];
+  (oldList || []).concat(newPaths || []).forEach(function(p) {
+    var k = String(p).toLowerCase();
+    if (!seen[k]) { seen[k] = 1; out.push(p); }
+  });
+  return out;
+}
+
+function chooseFolder(mode) {
+  var btnId = mode === "similar" ? "btnSimilar" : "btnFolder";
+  var isMore = pendingType === "folder" && pendingMode === mode && pendingArg && pendingArg.length;
+  eel.pick_folders()(function(paths) {
+    if (!paths || !paths.length) { return; }
+    pendingMode = mode;
+    pendingType = "folder";
+    pendingArg = isMore ? mergePaths(pendingArg, paths) : paths;
+    lastScanType = "folder";
+    lastScanPath = pendingArg;
+    lastScanPaths = null;
+    document.getElementById("plateOk").style.display = "none";
+    var n = pendingArg.length;
+    var what = mode === "similar" ? ", ищем похожие фото" : "";
+    setStatus("Папок: " + n + " — нажмите «Начать проверку»: " + pendingArg.join("; ") + what);
+    resetButtons();
+    setBtnMore(btnId);
+    setReady(true);
+  });
+}
+
+function chooseFiles(mode) {
+  var isMore = pendingType === "files" && pendingMode === mode && pendingArg && pendingArg.length;
+  eel.pick_files()(function(paths) {
+    if (!paths || !paths.length) { return; }
+    pendingMode = mode;
+    pendingType = "files";
+    pendingArg = isMore ? mergePaths(pendingArg, paths) : paths;
+    lastScanType = "files";
+    lastScanPath = null;
+    lastScanPaths = pendingArg;
+    document.getElementById("plateOk").style.display = "none";
+    setStatus("Выбрано файлов: " + pendingArg.length + " — нажмите «Начать проверку»: " + pendingArg.join("; "));
+    resetButtons();
+    setBtnMore("btnFiles");
+    setReady(true);
+  });
+}
+
+function startScan() {
+  var kinds = getKinds();
+  if (!kinds.length) {
+    alert("Отметьте хотя бы один тип файлов: фото, видео или документы.");
+    return;
+  }
+  if (!pendingType) {
+    chooseFolder(pendingMode === "similar" ? "similar" : "dups");
+    return;
+  }
+  document.getElementById("plateOk").style.display = "none";
+  document.getElementById("resultPlate").style.display = "none";
+  document.getElementById("resultsHead").style.display = "none";
+  document.getElementById("bottomBar").style.display = "none";
+  document.body.classList.remove("with-bottombar");
+  document.getElementById("groupsContainer").innerHTML = "";
+  document.getElementById("progressContainer").style.display = "block";
+  document.getElementById("startBtn").style.display = "none";
+  document.getElementById("progressLabel").classList.add("waiting");
+  document.getElementById("progressBar").style.width = "0%";
+  setTimeout(function() {
+    document.getElementById("progressContainer").scrollIntoView({ behavior: "smooth", block: "end"
+    });
+  }, 100);
+  if (pendingMode === "similar") {
+    document.getElementById("progressLabel").textContent =
+      "\u23F3 Ищу похожие фото… Это заметно дольше копий";
+  } else {
+    document.getElementById("progressLabel").textContent = "\u23F3 Готовлю проверку: просчитываю файлы. На больших папках это занимает время — ждите";
+  }
+  if (pendingType === "folder") {
+    eel.scan_folder(pendingArg, kinds, pendingMode)(onScanDone);
+  } else {
+    eel.scan_files(pendingArg, kinds, pendingMode)(onScanDone);
+  }
+}
+
+function cancelScan() {
+  eel.cancel_scan()();
+}
+
+function onScanDone(data) {
+  document.getElementById("progressContainer").style.display = "none";
+  document.getElementById("startBtn").style.display = "";
+  if (data && data.cancelled) {
+    setStatus("Поиск отменён.");
+    return;
+  }
+  if (data && data.error) {
+    alert(data.error);
+    return;
+  }
+  render(data);
+}
+
+function fileIcon(f) {
+  if (f.thumb) {
+    return '<img class="thumb" src="thumbs/' + esc(f.thumb) + '" alt="">';
+  }
+  if (f.kind === "video") { return '<span class="icon">🎬</span>'; }
+  if (f.kind === "photo") { return '<span class="icon">🖼</span>'; }
+  return '<span class="icon">📄</span>';
+}
+
+function previewTile(f) {
+  if (f.thumb) {
+    return '<img src="thumbs/' + esc(f.thumb) +
+      '" alt="" onclick="openCompare(' + f.gid + ')">';
+  }
+  var ico = "📄";
+  if (f.kind === "video") { ico = "🎬"; }
+  if (f.kind === "photo") { ico = "🖼"; }
+  return '<div class="pv-icon" onclick="openCompare(' + f.gid + ')" title="' +
+    esc(f.name) + '">' + ico + '</div>';
+}
+
+function showResultPlate(text) {
+  document.getElementById("resultPlateText").textContent = text;
+  document.getElementById("resultPlate").style.display = "block";
+  setTimeout(function() {
+    document.getElementById("resultPlate").scrollIntoView({
+      behavior: "smooth", block: "start"
+    });
+  }, 250);
+}
+
+function showLists() {
+  document.getElementById("resultsHead").scrollIntoView({
+    behavior: "smooth", block: "start"
+  });
+}
+
+function render(data) {
+  lastData = data;
+  document.getElementById("totalSaved").textContent =
+    "Можно освободить: " + data.total_saved;
+  var title = document.getElementById("resultsTitle");
+  if (pendingMode === "similar") {
+    title.textContent = "Похожие фото";
+  } else {
+    title.textContent = "Найденные копии";
+  }
+  checkedPaths = new Set();
+  var container = document.getElementById("groupsContainer");
+  container.innerHTML = "";
+
+  var dupCount = 0;
+  data.groups.forEach(function(g) {
+    g.files.forEach(function(f) {
+      if (!f.is_original) { dupCount = dupCount + 1; }
+    });
+  });
+
+  if (!data.groups.length) {
+    container.innerHTML =
+      '<div class="empty">Ничего не найдено — всё чисто! ✨</div>';
+    document.getElementById("resultsHead").style.display = "none";
+    showResultPlate("Проверка закончена: дубликатов не найдено — всё чисто! ✨");
+    return;
+  }
+
+  data.groups.forEach(function(g) {
+    var card = document.createElement("div");
+    if (g.similar) {
+      card.className = "group similar-group";
+    } else {
+      card.className = "group";
+    }
+    var label = g.label || (g.similar ? "Похожие фото" : ("Группа " + (g.id + 1)));
+    var html = "";
+    html += '<div class="group-head">';
+    html += '<span class="group-title">' + esc(label) + "</span>";
+    if (g.similar) {
+      html += '<span class="group-save">Отметьте вручную, что удалить</span>';
+    } else {
+      html += '<span class="group-save">Удаление копий освободит: ' + esc(g.save_size) + "</span>";
+    }
+    html += '<button class="btn-compare" onclick="openCompare(' + g.id + ')">🔍 Сравнить</button>';
+    html += "</div>";
+
+    html += '<div class="previews">';
+    g.files.slice(0, 5).forEach(function(f) {
+      f.gid = g.id;
+      html += previewTile(f);
+    });
+    html += "</div>";
+
+    g.files.forEach(function(f) {
+      if (f.is_original) {
+        html += '<div class="file original">';
+        html += '<input type="checkbox" class="check" data-path="' + esc(f.path) + '">';
+        html += fileIcon(f);
+        html += '<div class="fileinfo">';
+        html += '<div class="name"><b>' + esc(f.name) + "</b></div>";
+        html += '<div class="path">' + esc(f.path) + "</div>";
+        html += '<div class="date">' + esc(f.date) + "</div>";
+        html += "</div>";
+        html += '<span class="tag-original">✓ Оригинал</span>';
+        html += '<span class="size">' + esc(f.size) + "</span>";
+        html += "</div>";
+      } else if (g.similar) {
+        html += '<div class="file similar-row">';
+        html += '<input type="checkbox" class="check" data-path="' + esc(f.path) + '">';
+        html += fileIcon(f);
+        html += '<div class="fileinfo">';
+        html += '<div class="name">' + esc(f.name) + "</div>";
+        html += '<div class="path">' + esc(f.path) + "</div>";
+        html += '<div class="date">' + esc(f.date) + "</div>";
+        html += "</div>";
+        html += '<span class="tag-similar">≈ похожее</span>';
+        html += '<span class="size">' + esc(f.size) + "</span>";
+        html += "</div>";
+      } else {
+        checkedPaths.add(f.path);
+        html += '<div class="file">';
+        html += '<input type="checkbox" class="check" data-path="' + esc(f.path) + '" checked>';
+        html += fileIcon(f);
+        html += '<div class="fileinfo">';
+        html += '<div class="name">' + esc(f.name) + "</div>";
+        html += '<div class="path">' + esc(f.path) + "</div>";
+        html += '<div class="date">' + esc(f.date) + "</div>";
+        html += "</div>";
+        html += '<span class="size">' + esc(f.size) + "</span>";
+        html += "</div>";
+      }
+    });
+
+    card.innerHTML = html;
+    container.appendChild(card);
+  });
+
+  document.getElementById("resultsHead").style.display = "flex";
+  document.getElementById("bottomBar").style.display = "block";
+  document.body.classList.add("with-bottombar");
+  showResultPlate("Нашлось: групп " + data.groups.length +
+    ", дубликатов " + dupCount + ". Можно освободить: " + data.total_saved);
+}
+
+function openCompare(groupId) {
+  var group = null;
+  lastData.groups.forEach(function(g) {
+    if (g.id === groupId) { group = g; }
+  });
+  if (!group) { return; }
+  var grid = document.getElementById("compareGrid");
+  var html = "";
+  group.files.forEach(function(f) {
+    var visual;
+    if (f.thumb) {
+      visual = '<img src="thumbs/' + esc(f.thumb) + '" alt="">';
+    } else if (f.kind === "video") {
+      visual = '<div class="icon">🎬</div>';
+    } else if (f.kind === "photo") {
+      visual = '<div class="icon">🖼</div>';
+    } else {
+      visual = '<div class="icon">📄</div>';
+    }
+    html += '<div class="compareCard' + (f.is_original ? " original" : "") + '">';
+    html += visual;
+    html += '<div class="cname">' + esc(f.name) + "</div>";
+    html += '<div class="cpath">' + esc(f.path) + "</div>";
+    html += '<div class="cdate">' + esc(f.date) + " · " + esc(f.size) + "</div>";
+    html += '<div class="crow">';
+    if (f.is_original) {
+      html += '<span class="tag-orig-sm">✓ Оригинал</span>';
+    } else {
+      html += '<label><input type="checkbox" class="check" data-path="' +
+        esc(f.path) + '"' + (checkedPaths.has(f.path) ? " checked" : "") + '> Удалить</label>';
+    }
+    html += "</div>";
+    html += "</div>";
+  });
+  grid.innerHTML = html;
+  document.getElementById("compareModal").style.display = "block";
+}
+
+function modalBackdropClick(e) {
+  if (e.target === document.getElementById("compareModal")) { closeModal(); }
+}
+
+function closeModal() {
+  document.getElementById("compareModal").style.display = "none";
+}
+
+function pluralFiles(n) {
+  var n10 = n % 10, n100 = n % 100;
+  if (n10 === 1 && n100 !== 11) return "файл";
+  if (n10 >= 2 && n10 <= 4 && (n100 < 12 || n100 > 14)) return "файла";
+  return "файлов";
+}
+
+function performDelete() {
+  if (checkedPaths.size === 0) {
+    alert("Сначала отметьте файлы, которые нужно удалить.");
+    return;
+  }
+  if (!confirm("Удалить отмеченные файлы? Они попадут в корзину — " +
+      "их можно будет вернуть.")) {
+    return;
+  }
+  var paths = new Array();
+  checkedPaths.forEach(function(p) { paths.push(p); });
+  var gone = new Set(paths);
+  eel.delete_files(paths)(function(result) {
+    checkedPaths = new Set();
+    // Убираем удалённые файлы и опустевшие группы прямо на экране —
+    // без повторного сканирования, оно и было источником долгого ожидания
+    var left = [];
+    (lastData.groups || []).forEach(function(g) {
+      var filesLeft = g.files.filter(function(f) { return !gone.has(f.path); });
+      if (filesLeft.length >= 2) {
+        g.files = filesLeft;
+        left.push(g);
+      }
+    });
+    lastData.groups = left;
+    render(lastData);
+
+    var msg = "Удалено " + result.deleted + " " + pluralFiles(result.deleted) +
+      ", освобождено: " + result.freed + ". Удалённые файлы находятся в корзине.";
+    if (result.failed && result.failed > 0) {
+      msg += " Не удалось удалить: " + result.failed + ".";
+    }
+    if (lastData.groups.length) {
+      var dupCount = 0;
+      lastData.groups.forEach(function(g) {
+        g.files.forEach(function(f) { if (!f.is_original) { dupCount = dupCount + 1; } });
+      });
+      msg += " Осталось: групп " + lastData.groups.length +
+        ", дубликатов " + dupCount + ".";
+    } else {
+      msg += " Других копий не найдено — всё чисто! ✨";
+    }
+    showResultPlate(msg);
+  });
+}
+
+eel.expose(updateProgress);
+function updateProgress(current, total) {
+  var bar = document.getElementById("progressBar");
+  var label = document.getElementById("progressLabel");
+  if (total > 0) {
+    bar.style.width = Math.round(current * 100 / total) + "%";
+  } else {
+    bar.style.width = "0%";
+  }
+    label.classList.remove("waiting");
+  label.textContent = "Обработано " + current + " из " + total + " файлов";
+}
+
+</script>
+
+<script src="patch.js"></script></body>
+</html>
+
+
+

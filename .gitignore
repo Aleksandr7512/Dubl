@@ -1,0 +1,12 @@
+﻿# Сборка PyInstaller
+build/
+dist/
+*.spec
+
+# Временные файлы Python
+__pycache__/
+*.pyc
+
+# Служебное
+*.log
+Thumbs.db
