@@ -1,12 +1,7 @@
-﻿# Сборка PyInstaller
-build/
+main.py.bak*
+web/index.html.bak*
+scan_log.txt
+thumbs/
 dist/
-*.spec
-
-# Временные файлы Python
+build/
 __pycache__/
-*.pyc
-
-# Служебное
-*.log
-Thumbs.db
