@@ -436,10 +436,16 @@ function mergePaths(oldList, newPaths) {
   return out;
 }
 
+var folderPickBusy = false;
+
 function chooseFolder(mode) {
+  if (folderPickBusy) { return; }
+  folderPickBusy = true;
+  setTimeout(function() { folderPickBusy = false; }, 60000);
   var btnId = mode === "similar" ? "btnSimilar" : "btnFolder";
   var isMore = pendingType === "folder" && pendingMode === mode && pendingArg && pendingArg.length;
   eel.pick_folders()(function(paths) {
+    folderPickBusy = false;
     if (!paths || !paths.length) { return; }
     pendingMode = mode;
     pendingType = "folder";
@@ -457,9 +463,15 @@ function chooseFolder(mode) {
   });
 }
 
+var filesPickBusy = false;
+
 function chooseFiles(mode) {
+  if (filesPickBusy) { return; }
+  filesPickBusy = true;
+  setTimeout(function() { filesPickBusy = false; }, 60000);
   var isMore = pendingType === "files" && pendingMode === mode && pendingArg && pendingArg.length;
   eel.pick_files()(function(paths) {
+    filesPickBusy = false;
     if (!paths || !paths.length) { return; }
     pendingMode = mode;
     pendingType = "files";
@@ -773,7 +785,10 @@ function performDelete() {
 }
 
 eel.expose(updateProgress);
-function updateProgress(current, total) {
+function updateProgress(current, total, current_file) {
+    try { _showCurrentFile(current_file); } catch (e) {}
+    if (current_file === undefined || current_file === null) { try { _showCurrentFile(null); } catch (e) {} }
+    if (typeof done === "number" && typeof total === "number" && done >= total) { try { _showCurrentFile(null); } catch (e) {} }
   var bar = document.getElementById("progressBar");
   var label = document.getElementById("progressLabel");
   if (total > 0) {
@@ -787,7 +802,57 @@ function updateProgress(current, total) {
 
 </script>
 
-<script src="patch.js"></script></body>
+<script src="patch.js"></script><script>
+function _showCurrentFile(name) {
+    var el = document.getElementById('curfile');
+    if (!el) {
+        el = document.createElement('div');
+        el.id = 'curfile';
+        el.style.cssText = 'position:fixed;left:0;right:0;bottom:10px;text-align:center;font-size:13px;color:#6b5b45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 80px;pointer-events:none;z-index:9999;';
+        document.body.appendChild(el);
+    }
+    if (name) {
+        el.textContent = name.length > 90 ? '…' + name.slice(-89) : name;
+        el.style.display = 'block';
+    } else {
+        el.style.display = 'none';
+    }
+}
+</script>
+<script>
+function hideCurrentFile() {
+    try { _showCurrentFile(null); } catch (e) {}
+}
+</script>
+<script>
+var _fileLineHidden = false;
+function _showCurrentFile(name) {
+    var el = document.getElementById('curfile');
+    if (!el) {
+        el = document.createElement('div');
+        el.id = 'curfile';
+        el.style.cssText = 'position:fixed;left:0;right:0;bottom:10px;text-align:center;font-size:13px;color:#6b5b45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 80px;pointer-events:none;z-index:9999;';
+        document.body.appendChild(el);
+    }
+    if (name && !_fileLineHidden) {
+        el.textContent = name.length > 90 ? '…' + name.slice(-89) : name;
+        el.style.display = 'block';
+    } else {
+        el.style.display = 'none';
+    }
+}
+function hideCurrentFile() {
+    _fileLineHidden = true;
+    _showCurrentFile(null);
+}
+function resetFileLine() {
+    _fileLineHidden = false;
+    _showCurrentFile(null);
+}
+eel.expose(hideCurrentFile);
+eel.expose(resetFileLine);
+</script>
+</body>
 </html>
 
 

@@ -1,4 +1,4 @@
-# Dubl AI v1.2 — диалог выбора папок открывается один раз, удаление в корзину одним пакетом
+# Dubl AI v1.3.3 — мультивыбор папок: диалог всегда поверх окна программы
 import os
 import sys
 import time
@@ -66,6 +66,8 @@ def get_file_hash(file_path):
     try:
         with open(file_path, "rb") as f:
             while True:
+                if stop_event.is_set():
+                    return None
                 chunk = f.read(CHUNK)
                 if not chunk:
                     break
@@ -80,11 +82,11 @@ def make_progress_throttler(progress_callback, min_interval=0.1):
     интерфейс сообщениями, но счётчик всегда остаётся живым."""
     last = {"t": 0.0}
 
-    def throttled(done, total):
+    def throttled(done, total, current_file=None):
         now = time.time()
         if done == total or (now - last["t"]) >= min_interval:
             last["t"] = now
-            progress_callback(done, total)
+            progress_callback(done, total, current_file)
 
     return throttled
 
@@ -92,6 +94,17 @@ def make_progress_throttler(progress_callback, min_interval=0.1):
 def clear_thumbs():
     if THUMBS_DIR.exists():
         shutil.rmtree(THUMBS_DIR, ignore_errors=True)
+
+SCAN_LOG = _APP_DATA / "scan_log.txt"
+
+def log_current_file(path):
+    """Пишет обрабатываемый файл в журнал: если проверка «встала»,
+    имя виновника видно в этом файле без Монитора ресурсов."""
+    try:
+        with open(SCAN_LOG, "w", encoding="utf-8") as f:
+            f.write(f"{time.strftime('%H:%M:%S')}  {path}\n")
+    except Exception:
+        pass
 
 
 def make_thumbnail(file_path):
@@ -179,9 +192,10 @@ def similar_clusters(photo_files, progress_callback=None):
     for j, f in enumerate(photo_files):
         if stop_event.is_set():
             return None
+        log_current_file(f)
         hashes.append(compute_phash(f))
         if progress_callback is not None:
-            progress_callback(j + 1, n)
+            progress_callback(j + 1, n, str(f))
 
     remaining = list(range(n))
     clusters = list()
@@ -223,13 +237,14 @@ def group_files_by_hash(files, progress_callback=None):
         if stop_event.is_set():
             return None, 0
         try:
+            log_current_file(f)
             size = f.stat().st_size
         except Exception:
             continue
         size_map.setdefault(size, []).append(f)
         done += 1
         if progress_callback is not None:
-            progress_callback(done, total_files)
+            progress_callback(done, total_files, str(f))
 
     # Этап 2. Отпечатки — только для «подозреваемых»
     candidates = [lst for lst in size_map.values() if len(lst) > 1]
@@ -246,12 +261,13 @@ def group_files_by_hash(files, progress_callback=None):
         for f in lst:
             if stop_event.is_set():
                 return None, 0
+            log_current_file(f)
             h = get_file_hash(str(f))
             if h:
                 hash_map.setdefault(h, []).append(f)
             hashed += 1
             if cb is not None:
-                cb(total_files + hashed, total)
+                cb(total_files + hashed, total, str(f))
 
     groups = list()
     saved = 0
@@ -379,6 +395,14 @@ def scan_many_folders(folders, kinds):
 def run_scan(files, kinds, mode):
     """Общая часть сканирования: похожие фото или точные копии."""
     stop_event.clear()
+    try:
+        eel.resetFileLine()()
+    except Exception:
+        pass
+    try:
+        SCAN_LOG.write_text("", encoding="utf-8")
+    except Exception:
+        pass
 
     if mode == "similar":
         photos = [f for f in files if get_file_type(f) == "photo"]
@@ -387,16 +411,16 @@ def run_scan(files, kinds, mode):
         if len(photos) < 2:
             return {"error": "Фотографий меньше двух — сравнивать не с чем"}
 
-        def progress(done, total):
-            eel.updateProgress(done, total)()
+        def progress(done, total, current_file=None):
+            eel.updateProgress(done, total, current_file)()
 
         clusters = similar_clusters(photos, progress)
         if clusters is None:
             return {"cancelled": True}
         return build_result(list(), clusters, 0)
 
-    def progress(current, total):
-        eel.updateProgress(current, total)()
+    def progress(current, total, current_file=None):
+        eel.updateProgress(current, total, current_file)()
 
     groups, saved = group_files_by_hash(files, progress)
     if groups is None:
@@ -412,28 +436,162 @@ def human_size(n):
     return f"{n:.1f} ТБ"
 
 
+import ctypes
+from ctypes import byref, c_void_p, c_wchar_p
+
+_PROTO_RELEASE = ctypes.WINFUNCTYPE(ctypes.c_ulong, c_void_p)
+_PROTO_SHOW = ctypes.WINFUNCTYPE(ctypes.HRESULT, c_void_p, c_void_p)
+_PROTO_SET_OPTS = ctypes.WINFUNCTYPE(ctypes.HRESULT, c_void_p, ctypes.c_uint)
+_PROTO_GET_OPTS = ctypes.WINFUNCTYPE(ctypes.HRESULT, c_void_p, ctypes.POINTER(ctypes.c_uint))
+_PROTO_SET_TITLE = ctypes.WINFUNCTYPE(ctypes.HRESULT, c_void_p, c_wchar_p)
+_PROTO_GET_RESULTS = ctypes.WINFUNCTYPE(ctypes.HRESULT, c_void_p, ctypes.POINTER(c_void_p))
+_PROTO_GET_COUNT = ctypes.WINFUNCTYPE(ctypes.HRESULT, c_void_p, ctypes.POINTER(ctypes.c_ulong))
+_PROTO_GET_ITEM = ctypes.WINFUNCTYPE(ctypes.HRESULT, c_void_p, ctypes.c_ulong, ctypes.POINTER(c_void_p))
+_PROTO_GET_NAME = ctypes.WINFUNCTYPE(ctypes.HRESULT, c_void_p, ctypes.c_uint, ctypes.POINTER(c_wchar_p))
+
+
+def _win_guid(text):
+    """Строку вида «{...}» превращает в служебный код GUID."""
+    g = (ctypes.c_ubyte * 16)()
+    ctypes.OleDLL("ole32").CLSIDFromString(ctypes.create_unicode_buffer(text), g)
+    return g
+
+
+def _vtbl(obj):
+    """Адрес таблицы методов COM-объекта."""
+    return ctypes.cast(
+        ctypes.cast(obj, ctypes.POINTER(ctypes.c_void_p)).contents,
+        ctypes.POINTER(ctypes.c_void_p),
+    )
+
+
+def _bring_to_front(user32, kernel32, hwnd):
+    """Поднимает окно на передний план. Windows не разрешает программе
+    без фокуса просто выхватывать его, поэтому «нажимаем» Alt и на
+    мгновение скрепляем потоки — известный приём для таких диалогов."""
+    user32.keybd_event(0x12, 0, 0, 0)
+    user32.keybd_event(0x12, 0, 2, 0)
+    time.sleep(0.05)
+    cur_tid = kernel32.GetCurrentThreadId()
+    for _ in range(10):
+        fg = user32.GetForegroundWindow()
+        fg_tid = user32.GetWindowThreadProcessId(fg, None) if fg else 0
+        attached = False
+        if fg_tid and fg_tid != cur_tid:
+            attached = bool(user32.AttachThreadInput(cur_tid, fg_tid, True))
+        user32.BringWindowToTop(hwnd)
+        user32.SetForegroundWindow(hwnd)
+        user32.SetWindowPos(hwnd, -1, 0, 0, 0, 0, 0x0001 | 0x0002)
+        if attached:
+            user32.AttachThreadInput(cur_tid, fg_tid, False)
+        if user32.GetForegroundWindow() == hwnd:
+            return
+        time.sleep(0.2)
+
+
+def _pick_folders_com(title):
+    """Родной диалог Windows с мультивыбором папок. Возвращает список
+    путей или None, если выбор отменили."""
+    ole32 = ctypes.OleDLL("ole32")
+    user32 = ctypes.windll.user32
+    kernel32 = ctypes.windll.kernel32
+
+    # Владелец диалога: окно, активное в момент нажатия кнопки (окно
+    # самой программы). С владельцем Windows сама держит диалог поверх
+    # него и не даёт нажимать кнопки программы, пока диалог открыт.
+    user32.GetForegroundWindow.restype = c_void_p
+    owner = user32.GetForegroundWindow()
+
+    coinit_done = False
+    try:
+        ole32.CoInitializeEx(None, 2)
+        coinit_done = True
+    except OSError:
+        pass  # COM уже запущен в другом режиме — работаем как есть
+
+    dlg = c_void_p()
+    try:
+        clsid = _win_guid("{DC1C5A9C-E88A-4dde-A5A1-60F82A20AEF7}")
+        iid = _win_guid("{D57C7288-D4AD-4768-BE02-9D969532D960}")
+        ole32.CoCreateInstance(byref(clsid), None, 1, byref(iid), byref(dlg))
+        v = _vtbl(dlg)
+
+        opts = ctypes.c_uint()
+        _PROTO_GET_OPTS(v[10])(dlg, byref(opts))
+        _PROTO_SET_OPTS(v[9])(dlg, opts.value | 0x20 | 0x40 | 0x200)
+        _PROTO_SET_TITLE(v[17])(dlg, title)
+
+        if _PROTO_SHOW(v[3])(dlg, owner) != 0:
+            return None
+
+        results = c_void_p()
+        if _PROTO_GET_RESULTS(v[27])(dlg, byref(results)) != 0 or not results.value:
+            return None
+        rv = _vtbl(results)
+
+        count = ctypes.c_ulong()
+        _PROTO_GET_COUNT(rv[7])(results, byref(count))
+
+        picked = []
+        for i in range(count.value):
+            item = c_void_p()
+            if _PROTO_GET_ITEM(rv[8])(results, i, byref(item)) != 0 or not item.value:
+                continue
+            iv = _vtbl(item)
+            name = c_wchar_p()
+            # 0x80058000 = SIGDN_FILESYSPATH: просим у элемента обычный
+            # путь на диске. Прежнее значение было неверным — из-за него
+            # выбранные папки не доходили до программы.
+            ok = _PROTO_GET_NAME(iv[5])(item, 0x80058000, byref(name)) == 0
+            if ok and name.value:
+                picked.append(os.path.normpath(name.value))
+                ole32.CoTaskMemFree(ctypes.cast(name, c_void_p))
+            _PROTO_RELEASE(iv[2])(item)
+
+        _PROTO_RELEASE(rv[2])(results)
+        return picked if picked else None
+    finally:
+        if dlg.value:
+            _PROTO_RELEASE(_vtbl(dlg)[2])(dlg)
+        if coinit_done:
+            ole32.CoUninitialize()
+
+
+DIALOG_LOCK = threading.Lock()
+
+
+def pick_folders_win(title="Выберите папки для проверки"):
+    """Мультивыбор папок. Замок не даёт открыться второму диалогу, пока
+    открыт первый, причём повторные нажатия кнопки просто игнорируются —
+    иначе после отмены всплывал следующий из очереди. Если родной диалог
+    недоступен — запасной путь через tkinter с выбором одной папки."""
+    if not DIALOG_LOCK.acquire(blocking=False):
+        return None
+    try:
+        try:
+            return _pick_folders_com(title)
+        except Exception:
+            root = tk.Tk()
+            root.withdraw()
+            root.attributes("-topmost", True)
+            path = filedialog.askdirectory(title=title)
+            root.destroy()
+            return [os.path.normpath(path)] if path else None
+    finally:
+        DIALOG_LOCK.release()
+
+
 @eel.expose
 def pick_folder():
-    root = tk.Tk()
-    root.withdraw()
-    root.attributes("-topmost", True)
-    path = filedialog.askdirectory(title="Выберите папку для проверки")
-    root.destroy()
-    return path if path else None
+    paths = pick_folders_win("Выберите папку для проверки")
+    return paths[0] if paths else None
 
 
 @eel.expose
 def pick_folders():
-    """Диалог открывается ОДИН раз: выбрал папку — выбор закончен.
-    Нужна ещё одна папка — нажмите кнопку выбора снова."""
-    root = tk.Tk()
-    root.withdraw()
-    root.attributes("-topmost", True)
-    path = filedialog.askdirectory(title="Выберите папку для проверки")
-    root.destroy()
-    if not path:
-        return []
-    return [os.path.normpath(path)]
+    """Родной диалог Windows: выделяйте сразу несколько папок —
+    Ctrl или рамкой мышью. Нужны ещё — нажмите кнопку выбора снова."""
+    return pick_folders_win("Выберите папки для проверки")
 
 
 @eel.expose
@@ -449,6 +607,10 @@ def pick_files():
 @eel.expose
 def cancel_scan():
     stop_event.set()
+    try:
+        eel.hideCurrentFile()()
+    except Exception:
+        pass
 
 
 @eel.expose
