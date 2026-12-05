@@ -532,7 +532,7 @@ function onScanDone(data) {
 
 function fileIcon(f) {
   if (f.thumb) {
-    return '<img class="thumb" src="thumbs/' + esc(f.thumb) + '" alt="">';
+    return '<img class="thumb" src="' + f.thumb + '" alt="">';
   }
   if (f.kind === "video") { return '<span class="icon">🎬</span>'; }
   if (f.kind === "photo") { return '<span class="icon">🖼</span>'; }
@@ -541,7 +541,7 @@ function fileIcon(f) {
 
 function previewTile(f) {
   if (f.thumb) {
-    return '<img src="thumbs/' + esc(f.thumb) +
+    return '<img src="' + f.thumb +
       '" alt="" onclick="openCompare(' + f.gid + ')">';
   }
   var ico = "📄";
@@ -684,7 +684,7 @@ function openCompare(groupId) {
   group.files.forEach(function(f) {
     var visual;
     if (f.thumb) {
-      visual = '<img src="thumbs/' + esc(f.thumb) + '" alt="">';
+      visual = '<img src="' + f.thumb + '" alt="">';
     } else if (f.kind === "video") {
       visual = '<div class="icon">🎬</div>';
     } else if (f.kind === "photo") {

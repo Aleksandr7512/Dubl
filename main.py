@@ -2,6 +2,7 @@
 import os
 import sys
 import time
+import base64
 import hashlib
 import socket
 import threading
@@ -283,6 +284,12 @@ def build_one_group(group_files, index, similar=False):
             thumb = make_thumbnail(f)
         elif kind == "video":
             thumb = make_video_thumbnail(f)
+        if thumb:
+            try:
+                tdata = (THUMBS_DIR / thumb).read_bytes()
+                thumb = "data:image/jpeg;base64," + base64.b64encode(tdata).decode("ascii")
+            except Exception:
+                thumb = None
 
         try:
             from datetime import datetime
